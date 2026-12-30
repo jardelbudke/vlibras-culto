@@ -27,6 +27,10 @@ Para levar a outro computador, copie esta pasta e também `C:\IgrejaLibras`, par
 
 Não minimize o telão: o Chrome congela o avatar.
 
+## Usar sem internet
+
+Com a internet ligada, abra `run.bat` e marque **Voz sem internet** no painel. A voz em português é baixada uma vez e a opção fica lembrada. Depois disso o PC funciona sem internet. A opção só aparece se o Chrome oferecer português. O uso pelo celular continua precisando de internet.
+
 ## Usar no celular
 
 O celular faz tudo: ouve pelo microfone dele e mostra o avatar. O PC precisa ficar ligado, como servidor. No celular não se instala nada; só o PC usa o Tailscale.

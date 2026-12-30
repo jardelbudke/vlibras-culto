@@ -187,12 +187,19 @@ addEventListener('offline', () => { if (listening && !$('localVoice').checked) s
 
 // Voz na própria máquina: só aparece se este Chrome oferecer português.
 const LOCAL_VOICE = { langs: ['pt-BR'], processLocally: true };
-Recognition?.available?.(LOCAL_VOICE).then(r => { $('localVoiceLabel').hidden = r === 'unavailable'; }).catch(() => {});
+const saveLocalVoice = () => localStorage.setItem('vozLocal', $('localVoice').checked ? 'sim' : 'nao');
+Recognition?.available?.(LOCAL_VOICE).then(r => {
+  $('localVoiceLabel').hidden = r === 'unavailable';
+  if (localStorage.getItem('vozLocal') !== 'sim') return;
+  $('localVoice').checked = r === 'available';
+  if (r !== 'available') setState('stVoice', 'Voz local não instalada: marque "Voz sem internet" de novo', 'warn');
+}).catch(() => {});
 $('localVoice').onchange = async () => {
-  if (!$('localVoice').checked) return;
+  if (!$('localVoice').checked) return saveLocalVoice();
   setState('stVoice', 'Preparando a voz local (baixa uma vez)...', 'warn');
   const ok = await Recognition.install(LOCAL_VOICE).catch(() => false);
   if (!ok) $('localVoice').checked = false;
+  saveLocalVoice();
   setState('stVoice', ok ? 'Voz local pronta: pare e inicie a escuta' : 'Não foi possível instalar a voz local', ok ? 'good' : 'error');
 };
 

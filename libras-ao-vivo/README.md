@@ -29,6 +29,10 @@ To move it to another computer, copy this folder and also `C:\IgrejaLibras`, to 
 
 Do not minimize the projector screen: Chrome freezes the avatar.
 
+## Using it offline
+
+With the internet on, open `run.bat` and check **Voz sem internet** (Offline speech) in the panel. The Portuguese speech model is downloaded once and the choice is remembered. After that the PC works without internet. The option only appears if Chrome offers Portuguese. Phone use still needs the internet.
+
 ## Using it on a phone
 
 The phone does everything: it listens through its own microphone and shows the avatar. The PC must stay on, as the server. Nothing is installed on the phone; only the PC uses Tailscale.

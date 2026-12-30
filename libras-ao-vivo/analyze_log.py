@@ -32,8 +32,9 @@ def main():
     ends = {e["lote"]: e["t"] for e in of_type("fim")}
     for batch in of_type("lote"):  # se o telão recarregou, vale a última vez
         duration = ends.get(batch["lote"], batch["t"] + 1000 * (1.2 + 1.7 * batch["sinais"] / batch["velocidade"])) - batch["t"]
-        sizes = [len(glosses[i].split()) for i in batch["ids"]]
-        for n, i in enumerate(batch["ids"]):  # posição estimada do trecho dentro do lote
+        ids = [i for i in batch["ids"] if i in glosses]  # trecho falado antes de gravar não está no registro
+        sizes = [len(glosses[i].split()) for i in ids]
+        for n, i in enumerate(ids):  # posição estimada do trecho dentro do lote
             sign_start[i] = batch["t"] + duration * sum(sizes[:n]) / sum(sizes)
 
     print(f"Teste: {path.name}, {events[-1]['t'] / 60000:.1f} min")
