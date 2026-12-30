@@ -40,6 +40,7 @@ O celular faz tudo: ouve pelo microfone dele e mostra o avatar. O PC precisa fic
 3. No Chrome do celular, abra o link, toque em **Iniciar escuta** e permita o microfone.
 
 - O link funciona em qualquer rede, inclusive nos dados móveis. **Quem tiver o link consegue usar o sistema**, então envie só para quem precisa.
+- Se o Tailscale deste PC já publica outro programa, o sistema usa a porta 8443 (ou 10000), e ela aparece no endereço.
 - O código do link fica em `C:\IgrejaLibras\codigo-celular.txt`. Para trocar, apague o arquivo e reabra.
 - Fechando a janela preta, o link para de funcionar.
 - O texto falado e os sinais trafegam pela internet, pelo Tailscale, com criptografia.

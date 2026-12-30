@@ -188,7 +188,8 @@ addEventListener('offline', () => { if (listening && !$('localVoice').checked) s
 // Voz na própria máquina: só aparece se este Chrome oferecer português.
 const LOCAL_VOICE = { langs: ['pt-BR'], processLocally: true };
 const saveLocalVoice = () => localStorage.setItem('vozLocal', $('localVoice').checked ? 'sim' : 'nao');
-Recognition?.available?.(LOCAL_VOICE).then(r => {
+// No celular a opção não aparece: o acesso por ele já precisa de internet.
+if (!phone) Recognition?.available?.(LOCAL_VOICE).then(r => {
   $('localVoiceLabel').hidden = r === 'unavailable';
   if (localStorage.getItem('vozLocal') !== 'sim') return;
   $('localVoice').checked = r === 'available';

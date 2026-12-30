@@ -42,6 +42,7 @@ NO_CODE_PAGE = ("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content=
                 "Abra pelo link completo, com o código de acesso.").encode()
 BODY_LIMIT = 20_000
 LOG_LIMIT = 500_000
+FUNNEL_PORTS = (443, 8443, 10000)  # as únicas que o Tailscale Funnel aceita; 443 não aparece no link
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".html": "text/html; charset=utf-8"}
 # "Obrigado" de agradecimento: o tradutor o confunde com o verbo obrigar ("fui obrigado a sair").
@@ -268,16 +269,21 @@ def open_tunnel():
     try:
         status = subprocess.run([exe, "status", "--json"], capture_output=True, timeout=15, check=True)
         name = json.loads(status.stdout)["Self"]["DNSName"].rstrip(".")
-        tunnel = subprocess.Popen([exe, "funnel", str(PORT)], stdout=subprocess.DEVNULL)
+        for public_port in FUNNEL_PORTS:
+            # Se a porta já serve outro programa, o Tailscale encerra na hora: tenta a próxima.
+            tunnel = subprocess.Popen([exe, "funnel", f"--https={public_port}", str(PORT)], stdout=subprocess.DEVNULL)
+            time.sleep(4)
+            if tunnel.poll() is None:
+                break
     except (OSError, subprocess.SubprocessError, ValueError, KeyError):
         log.exception("Não consegui abrir o link pelo Tailscale. Ele está instalado e conectado?")
         return
     atexit.register(tunnel.terminate)
-    time.sleep(4)
     if tunnel.poll() is not None:
         log.error("O Tailscale não abriu o link. Rode 'tailscale funnel %s' em outra janela para ver o motivo.", PORT)
         return
-    log.info("NO CELULAR, ABRA:  https://%s%s", name, suffix)
+    address = name if public_port == 443 else f"{name}:{public_port}"
+    log.info("NO CELULAR, ABRA:  https://%s%s", address, suffix)
     log.info("Quem tiver esse link consegue usar o sistema. Ao fechar esta janela, o link para de funcionar.")
 
 

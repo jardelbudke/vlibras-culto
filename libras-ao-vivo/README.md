@@ -42,6 +42,7 @@ The phone does everything: it listens through its own microphone and shows the a
 3. In Chrome on the phone, open the link, tap **Iniciar escuta** and allow the microphone.
 
 - The link works on any network, including mobile data. **Anyone with the link can use the system**, so send it only to those who need it.
+- If Tailscale on this PC already publishes another program, the system uses port 8443 (or 10000), and it shows in the address.
 - The link code is stored in `C:\IgrejaLibras\codigo-celular.txt`. To change it, delete the file and reopen.
 - Closing the black window stops the link.
 - The spoken text and the signs travel over the internet, through Tailscale, encrypted.
