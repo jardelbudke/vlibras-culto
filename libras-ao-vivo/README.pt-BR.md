@@ -72,6 +72,7 @@ Avatar, tradutor e dicionário são do projeto VLibras (LAVID/UFPB). Avatar e tr
 - **Ritmo durante o lote:** se a fila cresce enquanto o avatar sinaliza, ele acelera no sinal seguinte, sem esperar o lote acabar. Nunca passa da velocidade máxima.
 - **Soletrar mais rápido:** palavras sem sinal são soletradas 1,6 vez mais depressa que o resto, até o limite de 3x.
 - **Ritmo de intérprete (teste):** encurta a subida e a descida das mãos em cada sinal, e a frase leva cerca de dois terços do tempo. O sinal fica menos tempo parado na tela. Vem desligado: só use no culto depois da avaliação de uma pessoa surda ou intérprete. Ao marcar ou desmarcar, o telão recarrega sozinho.
+- **Encurtar paradas (teste):** só vale com o ritmo de intérprete marcado. Acelera também os momentos em que as mãos ficam quase paradas no meio do sinal (cerca de 7% a menos de duração). Uma parada pode fazer parte do sentido: só use no culto depois da avaliação de uma pessoa surda ou intérprete.
 - **Pausa para cortar:** silêncio necessário para enviar o trecho. Use 1,0 s se as frases saírem picadas, ou 0,5 s para começar mais cedo.
 - **Encurtar com atraso:** acima de 20 segundos de atraso, tira palavras de ligação (que, por, com, de, em, o, a, ser, estar). A lista fica no começo de `web/queue.js` e deve ser avaliada por uma pessoa surda ou intérprete.
 

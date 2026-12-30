@@ -12,6 +12,10 @@ MAX_RISE = 0.6          # segundos do original que podem ser apertados em cada p
 MAX_FALL = 0.4
 IN_SIGN = 0.6           # considera "sinal" a pose a 60% da distância típica do repouso
 FRAME = 1 / 30
+# "Encurtar paradas" (teste): trechos quase parados no meio do sinal
+STILL = 0.2             # fração da velocidade típica abaixo da qual os braços e mãos estão quase parados
+MIN_HOLD = 0.1          # segundos; pausas menores ficam como estão
+HOLD_SPEEDUP = 2.5
 
 
 class UnknownFormat(Exception):
@@ -237,10 +241,34 @@ def edges(groups):
     return min(rise, MAX_RISE), duration - min(fall, MAX_FALL), duration
 
 
-def _time_map(rise, fall, duration):
+def _holds(groups, rise, fall, duration):
+    """Intervalos (início, fim) quase parados entre a subida e a descida."""
+    rotations = [g[4] for g in groups if g[3] == 4 and len(g[4]) > 1]
+    n = round(duration / FRAME)
+    poses = [[value_at(keys, i * FRAME) for keys in rotations] for i in range(n + 1)]
+    speed = [sum(map(_angle, a, b)) for a, b in zip(poses, poses[1:])]
+    limit = STILL * median(speed)
+    holds, start = [], None
+    first, last = math.ceil(rise / FRAME), int(fall / FRAME)
+    for i in range(first, last + 1):
+        if i < last and speed[i] < limit:
+            start = i if start is None else start
+        elif start is not None:
+            if (i - start) * FRAME >= MIN_HOLD:
+                holds.append((start * FRAME, i * FRAME))
+            start = None
+    return holds
+
+
+def _time_map(rise, fall, duration, holds=()):
     """Trechos (início, fim, quantas vezes mais rápido). O trecho vizinho ao sinal freia aos poucos."""
     middle = (1 + SPEEDUP) / 2
-    spans = [(0, rise * .7, SPEEDUP), (rise * .7, rise, middle), (rise, fall, 1),
+    sign, begin = [], rise
+    for start, end in holds:
+        sign += [(begin, start, 1), (start, end, HOLD_SPEEDUP)]
+        begin = end
+    sign.append((begin, fall, 1))
+    spans = [(0, rise * .7, SPEEDUP), (rise * .7, rise, middle), *sign,
              (fall, fall + (duration - fall) * .3, middle), (fall + (duration - fall) * .3, duration, SPEEDUP)]
     return [x for x in spans if x[1] - x[0] > 1e-4]
 
@@ -271,15 +299,15 @@ def _rewrite(keys, spans):
     return result
 
 
-def tighten(b):
-    """Recebe o arquivo de um sinal e devolve outro, com as pontas mais curtas."""
+def tighten(b, trim_holds=False):
+    """Recebe o arquivo de um sinal e devolve outro, com as pontas (e, se pedido, as paradas) mais curtas."""
     try:
-        return _tighten(b)
+        return _tighten(b, trim_holds)
     except (UnknownFormat, struct.error, IndexError, ValueError, StopIteration):
         return b
 
 
-def _tighten(b):
+def _tighten(b, trim_holds):
     header, nodes = open_bundle(b)
     if len(nodes) != 1:
         raise UnknownFormat("mais de um arquivo")
@@ -292,7 +320,9 @@ def _tighten(b):
         o = d[base + start:base + start + size]
         if class_id == 74:
             groups, _ = _curves(o)
-            spans = _time_map(*edges(groups))
+            rise, fall, duration = edges(groups)
+            holds = _holds(groups, rise, fall, duration) if trim_holds else ()
+            spans = _time_map(rise, fall, duration, holds)
             parts, p = [], 0
             for begin, end, shape, _, keys in groups:
                 new_keys = _rewrite(keys, spans)

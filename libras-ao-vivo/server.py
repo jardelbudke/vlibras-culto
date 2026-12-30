@@ -119,6 +119,12 @@ def fast_sign(name):
     return data and tighten(data)
 
 
+@lru_cache(maxsize=400)
+def shortest_sign(name):
+    data = sign(name)
+    return data and tighten(data, trim_holds=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -181,10 +187,11 @@ class Handler(BaseHTTPRequestHandler):
                 "signs": con.execute("SELECT count(*) FROM sinais").fetchone()[0],
                 "total": max(0, int(total[0]) - missing) if total else 0,
             })
-        elif path.startswith(("/signs/", "/fast-signs/")):
+        elif path.startswith(("/signs/", "/fast-signs/", "/shortest-signs/")):
             _, folder, name = path.split("/", 2)
             name = unicodedata.normalize("NFC", name)
-            data = fast_sign(name) if folder == "fast-signs" else sign(name)
+            read = {"signs": sign, "fast-signs": fast_sign, "shortest-signs": shortest_sign}[folder]
+            data = read(name)
             if data:
                 self.respond(200, data, "application/octet-stream", "max-age=86400")
             else:

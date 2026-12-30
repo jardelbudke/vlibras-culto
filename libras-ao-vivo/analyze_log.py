@@ -40,7 +40,8 @@ def main():
     print(f"Teste: {path.name}, {events[-1]['t'] / 60000:.1f} min")
     for e in of_type("comecou"):
         print(f"Ajustes: pausa {e['pausa']} ms, mínima {e.get('minima', 1)}x, máxima {e['maxima']}x, encurtar {e['encurtar']}, voz local {e['vozLocal']}, "
-              f"soletrar rápido {e.get('soletrar', False)}, ritmo de intérprete {e.get('ritmoInterprete', False)}")
+              f"soletrar rápido {e.get('soletrar', False)}, ritmo de intérprete {e.get('ritmoInterprete', False)}, "
+              f"encurtar paradas {e.get('encurtarParadas', False)}")
     words = sum(len(s["texto"].split()) for s in segments.values())
     print(f"Trechos: {len(segments)}, com {words / max(1, len(segments)):.1f} palavras em média")
     print("Motivos do corte:", dict(Counter(s["motivo"] for s in segments.values()).most_common()))

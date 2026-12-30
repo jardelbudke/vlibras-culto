@@ -31,9 +31,10 @@ const avatar = (method, value, extra = {}) =>
 // para nunca acelerar o sinal. Para desligar: screen.html?quickStart=0
 const quickStart = new URLSearchParams(location.search).get('quickStart') !== '0';
 const deadTime = speed => quickStart ? 800 + 350 / speed : 0;
-// Sinais com as pontas encurtadas ("ritmo de intérprete"), se o painel pediu. Trocar exige recarregar.
-const signsFolder = localStorage.getItem('ritmoInterprete') === 'sim' ? 'fast-signs' : 'signs';
-addEventListener('storage', e => { if (e.key === 'ritmoInterprete') location.reload(); });
+// Sinais com as pontas ("ritmo de intérprete") e as paradas encurtadas, se o painel pediu. Trocar exige recarregar.
+const chosen = key => localStorage.getItem(key) === 'sim';
+const signsFolder = !chosen('ritmoInterprete') ? 'signs' : chosen('encurtarParadas') ? 'shortest-signs' : 'fast-signs';
+addEventListener('storage', e => { if (['ritmoInterprete', 'encurtarParadas'].includes(e.key)) location.reload(); });
 // Ritmo do momento, além da velocidade do lote: atraso que cresceu e palavra soletrada.
 function updatePacing() {
   if (!current) return avatar('pacing', 1);

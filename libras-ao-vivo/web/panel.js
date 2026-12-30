@@ -42,7 +42,7 @@ $('record').onclick = async () => {
     if (events.length && lastStart) await upload(lastStart);
     events = [];
     recording = lastStart = Date.now();
-    logEvent('comecou', { pausa: capture.pause, minima: queue.minSpeed, maxima: queue.maxSpeed, encurtar: queue.canShorten, soletrar: queue.quickSpelling, ritmoInterprete: queue.interpreterPacing, vozLocal: $('localVoice').checked, navegador: navigator.userAgent });
+    logEvent('comecou', { pausa: capture.pause, minima: queue.minSpeed, maxima: queue.maxSpeed, encurtar: queue.canShorten, soletrar: queue.quickSpelling, ritmoInterprete: queue.interpreterPacing, encurtarParadas: queue.interpreterPacing && queue.trimHolds, vozLocal: $('localVoice').checked, navegador: navigator.userAgent });
     $('stRecord').hidden = false;
     setState('stRecord', 'Gravando texto', 'warn');
   }
@@ -236,6 +236,11 @@ bindCheckbox('shorten', 'encurtar', true, 'canShorten');
 bindCheckbox('spelling', 'soletrar', true, 'quickSpelling');
 // O telão lê esta escolha e recarrega sozinho quando ela muda.
 bindCheckbox('interpreter', 'ritmoInterprete', false, 'interpreterPacing');
+bindCheckbox('trimHolds', 'encurtarParadas', false, 'trimHolds');
+// Encurtar paradas só vale junto com o ritmo de intérprete.
+const updateTrimHolds = () => { $('trimHolds').disabled = !$('interpreter').checked; };
+$('interpreter').addEventListener('change', updateTrimHolds);
+updateTrimHolds();
 $('manual').onsubmit = e => { e.preventDefault(); queue.add($('text').value, 'digitado', recording ? Date.now() - recording : 0); $('text').value = ''; };
 
 async function checkServer() {

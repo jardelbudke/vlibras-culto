@@ -6,6 +6,7 @@ export const SECONDS_PER_SIGN = 1.7;   // medido no avatar oficial, em velocidad
 const SECONDS_PER_LETTER = 1;          // palavra sem sinal é soletrada, letra por letra
 export const SPELLING_BOOST = 1.6;     // quanto a soletração corre além do ritmo do momento
 const INTERPRETER_PACING = 0.68;       // sinais com as pontas encurtadas levam 68% do tempo (medido)
+const TRIMMED_PACING = 0.63;           // com as paradas também curtas (estimado pela duração dos arquivos)
 export const BATCH_DELAY = 1.2;        // segundos além dos sinais, já com o início rápido do telão
 const DELAY_TO_TIGHTEN = 20;           // a partir daqui, encurta as frases e junta mais sinais por lote
 const TIGHT_BATCH_SIGNS = 30;
@@ -49,6 +50,7 @@ export class SignQueue {
     this.canShorten = true;
     this.quickSpelling = true;
     this.interpreterPacing = false;
+    this.trimHolds = false;
     this.screenReady = false;
     this.paused = false;
     this.batch = null;
@@ -65,7 +67,8 @@ export class SignQueue {
       .reduce((s, i) => s + weigh(i.gloss ?? i.text, i.missing, this.#spellingBoost), 0);
     const onAvatar = this.batch ? this.batch.weight * Math.max(0, 1 - this.batch.done / this.batch.signs) : 0;
     const batches = Math.ceil(waiting / TIGHT_BATCH_SIGNS);
-    const perSign = SECONDS_PER_SIGN * (this.interpreterPacing ? INTERPRETER_PACING : 1);
+    const pacing = !this.interpreterPacing ? 1 : this.trimHolds ? TRIMMED_PACING : INTERPRETER_PACING;
+    const perSign = SECONDS_PER_SIGN * pacing;
     return (waiting + onAvatar) * perSign / speed + batches * BATCH_DELAY;
   }
 

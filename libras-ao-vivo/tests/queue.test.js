@@ -168,3 +168,15 @@ test('trecho só com vício de fala não vai para o avatar e não trava a fila',
   assert.equal(played[0].gloss, 'AMÉM');
   assert.equal(queue.items[0].status, 'done');
 });
+
+test('encurtar paradas só reduz o atraso estimado com o ritmo de intérprete', () => {
+  const { queue } = create();
+  queue.add('deus ama você e a sua família');
+  const normal = queue.delay;
+  queue.trimHolds = true;
+  assert.equal(queue.delay, normal);
+  queue.interpreterPacing = true;
+  const shortest = queue.delay;
+  queue.trimHolds = false;
+  assert.ok(shortest < queue.delay);
+});
