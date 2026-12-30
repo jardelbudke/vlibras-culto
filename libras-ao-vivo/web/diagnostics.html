@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Diagnóstico do computador</title>
+<style>
+  body { font: 17px/1.5 'Segoe UI', Arial, sans-serif; color: #14213d; max-width: 760px; margin: 32px auto; padding: 0 20px; }
+  h1 { font-size: 26px; } td { padding: 9px 12px 9px 0; border-bottom: 1px solid #d9dfe9; vertical-align: top; }
+  table { width: 100%; border-collapse: collapse; } td:first-child { width: 190px; font-weight: 600; }
+  .good { color: #15803d; } .warn { color: #b45309; } .error { color: #b91c1c; }
+  button { font: inherit; font-weight: 600; padding: 10px 18px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Este computador serve para o Libras ao vivo?</h1>
+<p>Abra no Google Chrome. Depois clique no botão, permita o microfone e fale uma frase. Tire uma foto do resultado.</p>
+<table id="results"></table>
+<p><button id="voice">Testar microfone e voz</button></p>
+<script>
+var table = document.getElementById('results'), rows = {};
+function show(name, text, level) {
+  if (!rows[name]) { var tr = table.insertRow(); tr.insertCell().textContent = name; rows[name] = tr.insertCell(); }
+  rows[name].textContent = text; rows[name].className = level || '';
+}
+var ua = navigator.userAgent;
+var chrome = +(/Chrome\/(\d+)/.exec(ua) || [])[1] || 0;
+show('Navegador', chrome ? 'Chrome ' + chrome : 'Não é o Chrome', chrome >= 120 ? 'good' : chrome >= 109 ? 'warn' : 'error');
+var nt = (/Windows NT ([\d.]+)/.exec(ua) || [])[1];
+var names = { '10.0': 'Windows 10 ou 11', '6.3': 'Windows 8.1', '6.2': 'Windows 8', '6.1': 'Windows 7' };
+show('Sistema', (names[nt] || nt || 'não identificado') + (/Win64|WOW64/.test(ua) ? ', 64 bits' : ', talvez 32 bits') + (nt === '10.0' ? '' : '. Será preciso atualizar'), nt === '10.0' ? 'good' : 'error');
+var cores = navigator.hardwareConcurrency || 0;
+show('Processador', cores + ' núcleos lógicos', cores >= 4 ? 'good' : 'warn');
+var memory = navigator.deviceMemory;
+show('Memória', memory ? (memory >= 8 ? '8 GB ou mais' : 'cerca de ' + memory + ' GB') : 'não informada aqui; veja nas configurações do Windows', memory ? (memory >= 8 ? 'good' : 'warn') : '');
+show('Internet', navigator.onLine ? 'conectada' : 'desconectada', navigator.onLine ? 'good' : 'error');
+
+var canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
+var gl = canvas.getContext('webgl');
+if (!gl) show('Vídeo (avatar)', 'Sem WebGL: o avatar não abre', 'error');
+else {
+  var info = gl.getExtension('WEBGL_debug_renderer_info');
+  var card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'WebGL disponível';
+  var slow = /SwiftShader|Basic Render|llvmpipe/i.test(card);
+  show('Vídeo (avatar)', card + (slow ? '. Sem aceleração: o avatar deve travar' : ''), slow ? 'error' : 'good');
+}
+
+var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+show('Voz', Recognition ? 'Clique no botão para testar' : 'Não disponível neste navegador', Recognition ? '' : 'error');
+if (Recognition && Recognition.available) Recognition.available({ langs: ['pt-BR'], processLocally: true }).then(function (r) {
+  show('Voz sem internet', r === 'unavailable' ? 'Este Chrome não oferece em português' : 'Disponível em português', r === 'unavailable' ? '' : 'good');
+}).catch(function () {});
+document.getElementById('voice').onclick = function () {
+  if (!Recognition) return;
+  var r = new Recognition(), heard = false; r.lang = 'pt-BR'; r.interimResults = true;
+  r.onstart = function () { show('Voz', 'Ouvindo, fale agora...'); };
+  r.onresult = function (e) { heard = true; show('Voz', 'Funcionou: "' + e.results[0][0].transcript + '"', 'good'); };
+  r.onerror = function (e) { heard = true; show('Voz', 'Falhou (' + e.error + ')', 'error'); };
+  r.onend = function () { if (!heard) show('Voz', 'Não ouviu nada. Verifique o microfone', 'error'); };
+  r.start();
+};
+</script>
+</body>
+</html>

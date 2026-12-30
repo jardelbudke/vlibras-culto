@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Libras ao vivo: telão</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { display: grid; grid-template-rows: 1fr auto; }
+  iframe { border: 0; width: 100%; height: 100%; }
+  #caption { background: #14213d; color: #fff; text-align: center; padding: 2.2vh 5vw; font-size: clamp(22px, 5vh, 64px); font-weight: 600; line-height: 1.25; min-height: 1.25em; }
+  #notice { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #fff; color: #14213d; font-size: 28px; padding: 2rem; }
+  #notice[hidden] { display: none; }
+</style>
+</head>
+<body>
+<iframe id="avatar" src="unity/index.html" title="Avatar em Libras"></iframe>
+<div id="caption" aria-live="off"></div>
+<div id="notice">Carregando o avatar...</div>
+<script type="module">
+const channel = new BroadcastChannel('libras-ao-vivo');
+const session = `${Date.now()}-${Math.random()}`;
+const frame = document.getElementById('avatar');
+const caption = document.getElementById('caption');
+const notice = document.getElementById('notice');
+let loaded = false, current = null, started = false, batchFactor = 1, done = 0, eraseTimer = 0;
+const MAX_TOTAL_SPEED = 3; // velocidade total que nunca é passada, somando lote, atraso e soletração
+
+const avatar = (method, value, extra = {}) =>
+  frame.contentWindow.postMessage({ type: 'command', object: 'PlayerManager', method, value, ...extra }, location.origin);
+// Espera morta do player antes do primeiro movimento, em ms: medida em 1x, 2x e 3x, com 0,1 s de folga
+// para nunca acelerar o sinal. Para desligar: screen.html?quickStart=0
+const quickStart = new URLSearchParams(location.search).get('quickStart') !== '0';
+const deadTime = speed => quickStart ? 800 + 350 / speed : 0;
+// Sinais com as pontas encurtadas ("ritmo de intérprete"), se o painel pediu. Trocar exige recarregar.
+const signsFolder = localStorage.getItem('ritmoInterprete') === 'sim' ? 'fast-signs' : 'signs';
+addEventListener('storage', e => { if (e.key === 'ritmoInterprete') location.reload(); });
+// Ritmo do momento, além da velocidade do lote: atraso que cresceu e palavra soletrada.
+function updatePacing() {
+  if (!current) return avatar('pacing', 1);
+  const spelling = current.spelled?.includes(done) ? current.spellingBoost : 1;
+  avatar('pacing', Math.max(1, Math.min(batchFactor * spelling, MAX_TOTAL_SPEED / current.speed)));
+}
+const notify = (type, data = {}) => channel.postMessage({ from: 'screen', type, session, ...data });
+const heartbeat = () => { if (loaded) notify('alive'); };
+
+// Coloca avatar/logo.png na camiseta, no tamanho e lugar de avatar/shirt.json. Sem o arquivo, nada muda.
+async function dress() {
+  const image = new Image();
+  image.src = 'avatar/logo.png';
+  try { await image.decode(); } catch { return; }
+  const settings = await fetch('avatar/shirt.json').then(r => r.json()).catch(() => ({}));
+  const { cor: color = '', tamanho: size = 0.22, horizontal = 0.3, vertical = 0.3 } = settings;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1024;   // a imagem inteira cobre a frente da camiseta
+  const scale = 1024 * size / Math.max(image.width, image.height);
+  const width = image.width * scale, height = image.height * scale;
+  canvas.getContext('2d').drawImage(image, 1024 * horizontal - width / 2, 1024 * vertical - height / 2, width, height);
+  avatar('shirt', { color, image: canvas.toDataURL() });
+}
+
+function showCaption(signsDone) {
+  let sum = 0;
+  const part = current.parts.find(p => (sum += p.signs) > signsDone) ?? current.parts.at(-1);
+  if (caption.textContent !== part.text) caption.textContent = part.text;
+}
+
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'unity') return;
+  const { event, data } = e.data;
+  if (event === 'progress') notice.textContent = `Carregando o avatar... ${Math.round(data * 100)}%`;
+  if (event === 'error') notice.textContent = `${data} Verifique o driver de vídeo e a versão do Chrome.`;
+  if (event === 'loaded') {
+    avatar('setBaseUrl', `${location.origin}/${signsFolder}/`);
+    avatar('setSubtitlesState', 0);
+    dress();
+    loaded = true;
+    notice.hidden = true;
+    heartbeat();
+  }
+  if (!current) return;
+  if (event === 'counter' && started) {
+    done = Number(data[0]);
+    updatePacing();
+    showCaption(data[0]);
+    notify('progress', { batch: current.batch, done: data[0] });
+  }
+  if (event === 'state') {
+    const [playing, paused, , loading] = data;
+    if (playing) started = true;
+    else if (started && !paused && !loading) {
+      const { batch } = current;
+      current = null;
+      updatePacing();
+      // Sem mais falas, a legenda some depois de um tempo de leitura (maior para textos longos).
+      eraseTimer = setTimeout(() => { caption.textContent = ''; }, Math.min(8000, 3000 + 50 * caption.textContent.length));
+      notify('finished', { batch });
+    }
+  }
+});
+
+channel.onmessage = ({ data }) => {
+  if (data.from !== 'panel' || !loaded) return;
+  if (data.type === 'play') {
+    clearTimeout(eraseTimer); // chegou outra fala antes de a legenda sumir
+    current = data.batch;
+    started = false;
+    batchFactor = 1;
+    done = 0;
+    updatePacing();
+    showCaption(0);
+    avatar('setPauseState', 0);
+    avatar('setSlider', current.speed);
+    avatar('playNow', current.gloss, { leadMs: deadTime(current.speed) });
+  }
+  if (data.type === 'pause') avatar('setPauseState', data.paused ? 1 : 0);
+  if (data.type === 'pacing' && data.batch === current?.batch) { batchFactor = data.factor; updatePacing(); }
+  if (data.type === 'stop') { current = null; caption.textContent = ''; avatar('stopAll'); updatePacing(); }
+  if (data.type === 'who') heartbeat();
+};
+setInterval(heartbeat, 2000);
+addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
+</script>
+</body>
+</html>

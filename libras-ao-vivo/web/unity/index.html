@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Avatar VLibras</title>
+<style>html,body,#gameContainer{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{width:100%!important;height:100%!important}</style>
+<script>
+// O player lê o tempo por performance.now(). Controlamos esse relógio, só nesta página, para duas coisas:
+// pular a espera de cerca de 1 s antes de cada glosa (advance) e mudar o ritmo no meio do lote (setPacing).
+// O relógio nunca anda para trás.
+const clock = (() => {
+  const real = performance.now.bind(performance);
+  const PER_FRAME = 100;  // avanço máximo por quadro, para não pular animação em PC lento
+  let ahead = 0, remaining = 0, factor = 1, last = 0, running = false;
+  performance.now = () => real() + ahead;
+  function frame() {
+    const now = real(), elapsed = now - last;
+    last = now;
+    let target = Math.min(factor * elapsed, Math.max(250, elapsed)); // quanto o relógio do player anda neste quadro
+    if (remaining > 0) {
+      const step = Math.min(PER_FRAME, remaining);
+      target = Math.max(target, step);
+      remaining -= Math.max(step, elapsed);
+    }
+    ahead += Math.max(0, target - elapsed);
+    running = remaining > 0 || factor > 1;
+    if (running) requestAnimationFrame(frame);
+  }
+  const start = () => { if (!running) { running = true; last = real(); requestAnimationFrame(frame); } };
+  return {
+    advance(ms) { remaining = Math.min(ms, 1500); if (remaining > 0) start(); },
+    setPacing(f) { factor = Math.min(Math.max(Number(f) || 1, 1), 4); if (factor > 1) start(); },
+    reset() { remaining = 0; },
+  };
+})();
+</script>
+<script>
+// Estampa da camiseta: o player só aceita imagens de um endereço vlibras.gov.br. Usamos um endereço
+// fictício dele e entregamos a imagem daqui mesmo, sem nenhum pedido sair para a internet.
+const PRINT_URL = 'https://vlibras.gov.br/local/logo.png';
+let printImage = '';
+const openRequest = XMLHttpRequest.prototype.open;
+XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+  return openRequest.call(this, method, url === PRINT_URL ? printImage : url, ...rest);
+};
+</script>
+<script src="unity-loader.js"></script>
+</head>
+<body>
+<div id="gameContainer"></div>
+<script>
+// Ponte entre o player Unity oficial do VLibras (LGPL-3.0) e a página do telão.
+const notify = (event, data) => parent.postMessage({ type: 'unity', event, data }, location.origin);
+window.onLoadPlayer = () => notify('loaded');
+window.onPlayingStateChange = (...d) => notify('state', d.map(x => x === 'True' || x === true));
+window.CounterGloss = (...d) => notify('counter', d);
+// O player chama estas, mas o telão não precisa delas.
+window.GetAvatar = window.FinishWelcome = window.SetFullscreen = () => {};
+const game = UnityLoader.instantiate('gameContainer', 'playerweb.json', {
+  onProgress: (_, p) => notify('progress', p),
+  compatibilityCheck: (_, accept, deny) => {
+    if (UnityLoader.SystemInfo.hasWebGL) accept();
+    else { notify('error', 'Este navegador não tem WebGL.'); deny(); }
+  }
+});
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'command') return;
+  const { object, method, value, leadMs } = e.data;
+  if (method === 'pacing') { clock.setPacing(value); return; }
+  if (method === 'shirt') {
+    printImage = value.image;
+    const outfit = { logo: PRINT_URL, pos: 'center', ...(value.color && { camisa: value.color }) };
+    game.SendMessage('CustomizationBridge', 'ApplyJSON', JSON.stringify(outfit));
+    return;
+  }
+  if (method === 'playNow') clock.advance(leadMs || 0);
+  else if (method === 'stopAll' || (method === 'setPauseState' && value)) clock.reset();
+  if (value === undefined) game.SendMessage(object, method);
+  else game.SendMessage(object, method, value);
+});
+</script>
+</body>
+</html>
